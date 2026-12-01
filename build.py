@@ -58,6 +58,17 @@ def main():
         if os.path.isdir(src): copy_tree(src, os.path.join(tree, sub))
         elif os.path.isfile(src): shutil.copy(src, os.path.join(tree, sub))
 
+    # --- версия мода: код оригинала*100 + ревизия патча (чтобы доработки приходили как обновления)
+    rev = int(open(os.path.join(PATCH, 'rev.txt')).read().strip())
+    yml = os.path.join(res, 'apktool.yml')
+    y = open(yml, encoding='utf-8').read()
+    m = re.search(r"versionCode: '?(\d+)'?", y)
+    if not m: sys.exit('versionCode не найден в apktool.yml')
+    newcode = int(m.group(1)) * 100 + rev
+    y = y.replace(m.group(0), f"versionCode: '{newcode}'", 1)
+    open(yml, 'w', encoding='utf-8').write(y)
+    print('versionCode мода:', newcode)
+
     # --- ссылка на проверку обновлений -> наш репозиторий
     if ARGS.update_url:
         p = os.path.join(res, 'res/values/arrays.xml')
