@@ -1,7 +1,7 @@
 name: Build STB iOS mod
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 */6 * * *"   # каждые 6 часов
   workflow_dispatch:
     inputs:
       force:
@@ -35,9 +35,11 @@ jobs:
       - name: Проверить, нужна ли сборка
         id: chk
         run: |
+          REV=$(unzip -p patch.zip patch/rev.txt | tr -d '[:space:]')
+          MODCODE=$((VC*100+REV)); echo "MODCODE=$MODCODE" >> $GITHUB_ENV
           CUR=$(curl -fsL "$BASE/smarttube_beta2.json" | python3 -c "import sys,json; d=json.load(sys.stdin); print(max(v['versionCode'] for k,v in d.items() if k!='package'))" || echo 0)
-          echo "Наша версия: $CUR, оригинал: $VC"
-          if [ "$CUR" -ge "$VC" ] && [ "${{ inputs.force }}" != "true" ]; then echo "need=no" >> $GITHUB_OUTPUT; else echo "need=yes" >> $GITHUB_OUTPUT; fi
+          echo "Наша версия: $CUR, нужна: $MODCODE"
+          if [ "$CUR" -ge "$MODCODE" ] && [ "${{ inputs.force }}" != "true" ]; then echo "need=no" >> $GITHUB_OUTPUT; else echo "need=yes" >> $GITHUB_OUTPUT; fi
       - name: Собрать
         if: steps.chk.outputs.need == 'yes'
         run: |
@@ -60,11 +62,11 @@ jobs:
             --out STB_ios_mod.apk aligned.apk
           "$BT/apksigner" verify --print-certs STB_ios_mod.apk | head -3
           rm -f ks.jks
-          python3 make_json.py "$VN" "$VC" "$BASE/STB_ios_mod.apk" smarttube_beta2.json
+          python3 make_json.py "$VN" "$MODCODE" "$BASE/STB_ios_mod.apk" smarttube_beta2.json
       - name: Опубликовать релиз latest
         if: steps.chk.outputs.need == 'yes'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release view latest >/dev/null 2>&1 || gh release create latest --title "latest" --notes "Автосборка STB iOS mod"
           gh release upload latest STB_ios_mod.apk smarttube_beta2.json --clobber
-          gh release edit latest --notes "SmartTube $VN ($VC) + iOS mod"
+          gh release edit latest --notes "SmartTube $VN ($MODCODE) + iOS mod"
