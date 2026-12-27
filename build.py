@@ -103,6 +103,12 @@ def main():
         out.writestr(i, d, compress_type=i.compress_type); seen.add(n)
     for n in ('classes.dex', 'classes2.dex', 'classes3.dex'):
         if n not in seen: sys.exit(f'нет {n} в сборке')
+    # --- дополнительные dex мода (новый главный экран): следующий свободный номер
+    num = 2
+    while f'classes{num}.dex' in seen: num += 1
+    for f in sorted(glob.glob(os.path.join(PATCH, 'dex', '*.dex'))):
+        d = open(f, 'rb').read(); check_dex(d, os.path.basename(f))
+        out.writestr(f'classes{num}.dex', d, compress_type=zipfile.ZIP_DEFLATED); print('добавлен', os.path.basename(f), '->', f'classes{num}.dex'); num += 1
     out.close()
     print('Собрано:', ARGS.out)
 
